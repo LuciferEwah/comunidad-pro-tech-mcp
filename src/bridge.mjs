@@ -1,6 +1,6 @@
 export const DEFAULT_URL = 'https://app.comunidad-pro-tech.com/api/mcp'
 
-const DEFAULT_VERSION = '1.0.0'
+const DEFAULT_VERSION = '1.1.0'
 
 /**
  * Parsea flags CLI y variables de entorno para el puente stdio ↔ Streamable HTTP.
@@ -14,6 +14,8 @@ export function parseArgs(argv = [], env = {}) {
   let help = false
   let version = false
   let info = false
+  let login = false
+  let logout = false
 
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i]
@@ -23,6 +25,10 @@ export function parseArgs(argv = [], env = {}) {
       version = true
     } else if (arg === '--info') {
       info = true
+    } else if (arg === '--login') {
+      login = true
+    } else if (arg === '--logout') {
+      logout = true
     } else if (arg === '--codemode') {
       codemode = true
     } else if (arg === '--token' && i + 1 < argv.length) {
@@ -36,7 +42,7 @@ export function parseArgs(argv = [], env = {}) {
     }
   }
 
-  return { token, url: url.replace(/\/$/, ''), codemode, help, version, info }
+  return { token, url: url.replace(/\/$/, ''), codemode, help, version, info, login, logout }
 }
 
 /**
@@ -61,6 +67,7 @@ export async function fetchCatalog(url = DEFAULT_URL, fetchImpl = globalThis.fet
 export function createBridge({
   url = DEFAULT_URL,
   token = '',
+  getToken = null,
   codemode = false,
   fetchImpl = globalThis.fetch,
   version = DEFAULT_VERSION,
@@ -68,11 +75,17 @@ export function createBridge({
   const endpoint = url.replace(/\/$/, '')
   let sessionId = null
 
-  async function postJsonRpc(msg) {
+  async function resolveToken(forceRefresh = false) {
+    if (token) return token
+    if (typeof getToken === 'function') return getToken({ forceRefresh })
+    return ''
+  }
+
+  async function postJsonRpc(msg, bearerToken) {
     const headers = {
       'Content-Type': 'application/json',
       Accept: 'application/json',
-      Authorization: `Bearer ${token}`,
+      Authorization: `Bearer ${bearerToken}`,
       'User-Agent': `comunidad-pro-tech-mcp/${version}`,
     }
     if (sessionId) headers['Mcp-Session-Id'] = sessionId
@@ -96,16 +109,19 @@ export function createBridge({
     }
 
     if (parsed && typeof parsed === 'object') {
-      return parsed
+      return { status: res.status, payload: parsed }
     }
 
     return {
-      jsonrpc: '2.0',
-      id: msg.id ?? null,
-      error: {
-        code: -32603,
-        message: `Respuesta inválida del servidor MCP (HTTP ${res.status})`,
-        data: text.slice(0, 300),
+      status: res.status,
+      payload: {
+        jsonrpc: '2.0',
+        id: msg.id ?? null,
+        error: {
+          code: -32603,
+          message: `Respuesta inválida del servidor MCP (HTTP ${res.status})`,
+          data: text.slice(0, 300),
+        },
       },
     }
   }
@@ -131,7 +147,22 @@ export function createBridge({
 
     const isNotification = !Array.isArray(msg) && msg?.id === undefined
 
-    if (!token) {
+    let bearerToken = ''
+    try {
+      bearerToken = await resolveToken(false)
+    } catch (err) {
+      if (isNotification) return null
+      return {
+        jsonrpc: '2.0',
+        id: msg?.id ?? null,
+        error: {
+          code: -32001,
+          message: err instanceof Error ? err.message : 'Error autenticando con OAuth 2.1',
+        },
+      }
+    }
+
+    if (!bearerToken) {
       if (isNotification) return null
       return {
         jsonrpc: '2.0',
@@ -139,14 +170,24 @@ export function createBridge({
         error: {
           code: -32001,
           message:
-            'Falta COMUNIDAD_API_TOKEN (o --token). Genera un token en Comunidad Pro Tech → Superadmin/Configuración → API.',
+            'Falta COMUNIDAD_API_TOKEN (o --token) y no hay sesión OAuth activa. Ejecuta --login o configura COMUNIDAD_API_TOKEN.',
         },
       }
     }
 
     try {
-      const response = await postJsonRpc(msg)
-      return isNotification ? null : response
+      let { status, payload } = await postJsonRpc(msg, bearerToken)
+      if (
+        !token &&
+        typeof getToken === 'function' &&
+        (status === 401 || payload?.error?.code === -32001)
+      ) {
+        const refreshedToken = await resolveToken(true)
+        if (refreshedToken) {
+          ;({ payload } = await postJsonRpc(msg, refreshedToken))
+        }
+      }
+      return isNotification ? null : payload
     } catch (err) {
       if (isNotification) return null
       return {

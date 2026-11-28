@@ -1,8 +1,19 @@
 import json
+import tempfile
+import time
 import unittest
+from pathlib import Path
 from urllib.error import URLError
 
 from comunidad_pro_tech_mcp.bridge import DEFAULT_URL, Bridge, fetch_catalog, parse_args
+from comunidad_pro_tech_mcp.oauth import (
+    clear_stored_auth,
+    create_oauth_token_provider,
+    generate_pkce,
+    load_stored_auth,
+    refresh_oauth_token,
+    save_stored_auth,
+)
 
 
 class ParseArgsTest(unittest.TestCase):
@@ -19,15 +30,17 @@ class ParseArgsTest(unittest.TestCase):
         self.assertEqual(opts.url, "https://custom.test/api/mcp")
         self.assertTrue(opts.codemode)
 
-    def test_cli_overrides_env(self) -> None:
+    def test_cli_overrides_env_and_login_logout(self) -> None:
         opts = parse_args(
-            ["--token", "cpt_live_cli", "--url=https://cli.test/api/mcp/", "--codemode", "--info"],
+            ["--token", "cpt_live_cli", "--url=https://cli.test/api/mcp/", "--codemode", "--info", "--login", "--logout"],
             {"COMUNIDAD_API_TOKEN": "cpt_live_env"},
         )
         self.assertEqual(opts.token, "cpt_live_cli")
         self.assertEqual(opts.url, "https://cli.test/api/mcp")
         self.assertTrue(opts.codemode)
         self.assertTrue(opts.info)
+        self.assertTrue(opts.login)
+        self.assertTrue(opts.logout)
 
     def test_default_url(self) -> None:
         opts = parse_args([], {})
@@ -74,6 +87,25 @@ class BridgeTest(unittest.TestCase):
         self.assertTrue(r2["result"]["ok"])
         self.assertEqual(calls[1][1]["mcp-session-id"], "sess-py-1")
 
+    def test_retries_once_on_401_with_get_token(self) -> None:
+        seen = []
+
+        def fake_opener(req):
+            auth = dict(req.header_items()).get("Authorization")
+            seen.append(auth)
+            if auth == "Bearer cpt_oa_stale":
+                return 401, {}, json.dumps({"jsonrpc": "2.0", "id": 9, "error": {"code": -32001, "message": "Expired"}})
+            return 200, {}, json.dumps({"jsonrpc": "2.0", "id": 9, "result": {"ok": True}})
+
+        bridge = Bridge(
+            url="https://app.test/api/mcp",
+            get_token=lambda force: "cpt_oa_fresh" if force else "cpt_oa_stale",
+            opener=fake_opener,
+        )
+        res = bridge.handle_line(json.dumps({"jsonrpc": "2.0", "id": 9, "method": "ping"}))
+        self.assertTrue(res["result"]["ok"])
+        self.assertEqual(seen, ["Bearer cpt_oa_stale", "Bearer cpt_oa_fresh"])
+
     def test_network_and_html_errors_wrapped(self) -> None:
         def failing_opener(_req):
             raise URLError("ECONNREFUSED")
@@ -89,6 +121,54 @@ class BridgeTest(unittest.TestCase):
         self.assertEqual(html_res["id"], 8)
         self.assertEqual(html_res["error"]["code"], -32603)
         self.assertIn("HTTP 502", html_res["error"]["message"])
+
+
+class OAuthTest(unittest.TestCase):
+    def test_pkce_generation(self) -> None:
+        verifier, challenge = generate_pkce()
+        self.assertGreaterEqual(len(verifier), 43)
+        self.assertGreaterEqual(len(challenge), 43)
+        self.assertNotEqual(verifier, challenge)
+
+    def test_store_refresh_and_clear_on_15d_expiry(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            store_path = Path(tmp) / "tokens.json"
+            url = "https://app.test/api/mcp"
+            save_stored_auth(
+                url,
+                {
+                    "clientId": "cli-1",
+                    "tokenEndpoint": "https://app.test/oauth/token",
+                    "accessToken": "cpt_oa_old",
+                    "refreshToken": "ref_1",
+                    "expiresAt": time.time() + 3600,
+                },
+                store_path,
+            )
+            self.assertEqual(load_stored_auth(url, store_path)["accessToken"], "cpt_oa_old")
+
+            provider = create_oauth_token_provider(
+                url,
+                store_path=store_path,
+                opener=lambda _req: (
+                    200,
+                    {},
+                    json.dumps({"access_token": "cpt_oa_new", "refresh_token": "ref_2", "expires_in": 3600}),
+                ),
+            )
+            self.assertEqual(provider(False), "cpt_oa_old")
+            self.assertEqual(provider(True), "cpt_oa_new")
+            self.assertEqual(load_stored_auth(url, store_path)["refreshToken"], "ref_2")
+
+            expired = refresh_oauth_token(
+                url,
+                load_stored_auth(url, store_path),
+                opener=lambda _req: (400, {}, json.dumps({"error": "invalid_grant"})),
+                store_path=store_path,
+            )
+            self.assertIsNone(expired)
+            self.assertIsNone(load_stored_auth(url, store_path))
+            self.assertFalse(clear_stored_auth(url, store_path))
 
 
 class FetchCatalogTest(unittest.TestCase):

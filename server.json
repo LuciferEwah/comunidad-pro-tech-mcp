@@ -6,20 +6,20 @@
     "url": "https://github.com/LuciferEwah/comunidad-pro-tech-mcp",
     "source": "github"
   },
-  "version": "1.0.0",
+  "version": "1.1.0",
   "packages": [
     {
       "registryType": "npm",
       "identifier": "comunidad-pro-tech-mcp",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "transport": {
         "type": "stdio"
       },
       "environmentVariables": [
         {
           "name": "COMUNIDAD_API_TOKEN",
-          "description": "Token Bearer generado en Comunidad Pro Tech (cpt_live_...)",
-          "isRequired": true,
+          "description": "Opcional: Token Bearer (cpt_live_...). Si se omite, inicia sesión por OAuth 2.1 con vigencia de 15 días.",
+          "isRequired": false,
           "isSecret": true
         },
         {
@@ -33,15 +33,15 @@
     {
       "registryType": "pypi",
       "identifier": "comunidad-pro-tech-mcp",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "transport": {
         "type": "stdio"
       },
       "environmentVariables": [
         {
           "name": "COMUNIDAD_API_TOKEN",
-          "description": "Token Bearer generado en Comunidad Pro Tech (cpt_live_...)",
-          "isRequired": true,
+          "description": "Opcional: Token Bearer (cpt_live_...). Si se omite, inicia sesión por OAuth 2.1 con vigencia de 15 días.",
+          "isRequired": false,
           "isSecret": true
         },
         {

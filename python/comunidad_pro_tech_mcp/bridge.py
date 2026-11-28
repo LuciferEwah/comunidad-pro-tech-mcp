@@ -7,7 +7,7 @@ from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
 DEFAULT_URL = "https://app.comunidad-pro-tech.com/api/mcp"
-DEFAULT_VERSION = "1.0.0"
+DEFAULT_VERSION = "1.1.0"
 
 
 @dataclass(frozen=True)
@@ -18,6 +18,8 @@ class CliOptions:
     help: bool
     version: bool
     info: bool
+    login: bool
+    logout: bool
 
 
 def parse_args(argv: Sequence[str] = (), env: Mapping[str, str] | None = None) -> CliOptions:
@@ -29,6 +31,8 @@ def parse_args(argv: Sequence[str] = (), env: Mapping[str, str] | None = None) -
     help_flag = False
     version_flag = False
     info_flag = False
+    login_flag = False
+    logout_flag = False
 
     i = 0
     args = list(argv)
@@ -40,6 +44,10 @@ def parse_args(argv: Sequence[str] = (), env: Mapping[str, str] | None = None) -
             version_flag = True
         elif arg == "--info":
             info_flag = True
+        elif arg == "--login":
+            login_flag = True
+        elif arg == "--logout":
+            logout_flag = True
         elif arg == "--codemode":
             codemode = True
         elif arg == "--token" and i + 1 < len(args):
@@ -61,6 +69,8 @@ def parse_args(argv: Sequence[str] = (), env: Mapping[str, str] | None = None) -
         help=help_flag,
         version=version_flag,
         info=info_flag,
+        login=login_flag,
+        logout=logout_flag,
     )
 
 
@@ -96,22 +106,31 @@ class Bridge:
         self,
         url: str = DEFAULT_URL,
         token: str = "",
+        get_token: Callable[[bool], str] | None = None,
         codemode: bool = False,
         opener: Callable[[Request], tuple[int, Mapping[str, str], str]] | None = None,
         version: str = DEFAULT_VERSION,
     ) -> None:
         self.endpoint = url.rstrip("/")
         self.token = token
+        self.get_token = get_token
         self.codemode = codemode
         self._opener = opener or _default_opener
         self.version = version
         self.session_id: str | None = None
 
-    def _post_jsonrpc(self, msg: Any) -> Any:
+    def _resolve_token(self, force_refresh: bool = False) -> str:
+        if self.token:
+            return self.token
+        if self.get_token is not None:
+            return self.get_token(force_refresh)
+        return ""
+
+    def _post_jsonrpc(self, msg: Any, bearer_token: str) -> tuple[int, Any]:
         headers: dict[str, str] = {
             "Content-Type": "application/json",
             "Accept": "application/json",
-            "Authorization": f"Bearer {self.token}",
+            "Authorization": f"Bearer {bearer_token}",
             "User-Agent": f"comunidad-pro-tech-mcp/{self.version}",
         }
         if self.session_id:
@@ -138,10 +157,10 @@ class Bridge:
                 parsed = None
 
         if isinstance(parsed, (dict, list)):
-            return parsed
+            return status, parsed
 
         msg_id = msg.get("id") if isinstance(msg, dict) else None
-        return {
+        return status, {
             "jsonrpc": "2.0",
             "id": msg_id,
             "error": {
@@ -169,7 +188,18 @@ class Bridge:
         is_notification = isinstance(msg, dict) and "id" not in msg
         msg_id = msg.get("id") if isinstance(msg, dict) else None
 
-        if not self.token:
+        try:
+            bearer_token = self._resolve_token(False)
+        except Exception as err:  # noqa: BLE001
+            if is_notification:
+                return None
+            return {
+                "jsonrpc": "2.0",
+                "id": msg_id,
+                "error": {"code": -32001, "message": str(err) or "Error autenticando con OAuth 2.1"},
+            }
+
+        if not bearer_token:
             if is_notification:
                 return None
             return {
@@ -178,15 +208,20 @@ class Bridge:
                 "error": {
                     "code": -32001,
                     "message": (
-                        "Falta COMUNIDAD_API_TOKEN (o --token). Genera un token en "
-                        "Comunidad Pro Tech → Superadmin/Configuración → API."
+                        "Falta COMUNIDAD_API_TOKEN (o --token) y no hay sesión OAuth activa. "
+                        "Ejecuta --login o configura COMUNIDAD_API_TOKEN."
                     ),
                 },
             }
 
         try:
-            response = self._post_jsonrpc(msg)
-            return None if is_notification else response
+            status, payload = self._post_jsonrpc(msg, bearer_token)
+            err_code = payload.get("error", {}).get("code") if isinstance(payload, dict) else None
+            if not self.token and self.get_token is not None and (status == 401 or err_code == -32001):
+                refreshed = self._resolve_token(True)
+                if refreshed:
+                    _, payload = self._post_jsonrpc(msg, refreshed)
+            return None if is_notification else payload
         except (URLError, OSError, ValueError) as err:
             if is_notification:
                 return None

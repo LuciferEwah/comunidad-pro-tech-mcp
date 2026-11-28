@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "comunidad-pro-tech-mcp"
-version = "1.0.0"
+version = "1.1.0"
 description = "Servidor MCP local (stdio) para Comunidad Pro Tech — conecta agentes de IA por uvx/pip"
 readme = "README.md"
 license = { text = "MIT" }
