@@ -29,6 +29,28 @@
           "isSecret": false
         }
       ]
+    },
+    {
+      "registryType": "pypi",
+      "identifier": "comunidad-pro-tech-mcp",
+      "version": "1.0.0",
+      "transport": {
+        "type": "stdio"
+      },
+      "environmentVariables": [
+        {
+          "name": "COMUNIDAD_API_TOKEN",
+          "description": "Token Bearer generado en Comunidad Pro Tech (cpt_live_...)",
+          "isRequired": true,
+          "isSecret": true
+        },
+        {
+          "name": "COMUNIDAD_API_URL",
+          "description": "URL del servidor MCP remoto (opcional, default https://app.comunidad-pro-tech.com/api/mcp)",
+          "isRequired": false,
+          "isSecret": false
+        }
+      ]
     }
   ],
   "remotes": [

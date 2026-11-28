@@ -1,0 +1,33 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "comunidad-pro-tech-mcp"
+version = "1.0.0"
+description = "Servidor MCP local (stdio) para Comunidad Pro Tech — conecta agentes de IA por uvx/pip"
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.10"
+keywords = ["mcp", "model-context-protocol", "comunidad-pro-tech", "ai", "claude", "cursor"]
+classifiers = [
+  "Development Status :: 5 - Production/Stable",
+  "Intended Audience :: Developers",
+  "License :: OSI Approved :: MIT License",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+]
+
+[project.scripts]
+comunidad-pro-tech-mcp = "comunidad_pro_tech_mcp.cli:main"
+
+[project.urls]
+Homepage = "https://app.comunidad-pro-tech.com/docs/api"
+Repository = "https://github.com/LuciferEwah/comunidad-pro-tech-mcp"
+Issues = "https://github.com/LuciferEwah/comunidad-pro-tech-mcp/issues"
+
+[tool.setuptools.packages.find]
+where = ["python"]
+include = ["comunidad_pro_tech_mcp*"]

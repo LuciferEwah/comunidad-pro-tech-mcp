@@ -2,34 +2,46 @@
 
 Servidor MCP local (`stdio`) oficial para conectar **Comunidad Pro Tech** en cualquier cliente de IA (Claude Desktop, Claude Code, Cursor, VS Code, Windsurf, Codex CLI, opencode, Gemini CLI, Zed, Antigravity).
 
-Por detrás se conecta de forma segura al endpoint oficial Streamable HTTP (`https://app.comunidad-pro-tech.com/api/mcp`) con cero dependencias externas y descubre dinámicamente las **73 herramientas** disponibles según los scopes de tu token.
+Disponible en **Node.js (`npx` / npm)** y **Python (`uvx` / `pip`)** con **cero dependencias externas**. Por detrás se conecta de forma segura al endpoint oficial Streamable HTTP (`https://app.comunidad-pro-tech.com/api/mcp`) y descubre dinámicamente las **73 herramientas** disponibles según los scopes de tu token.
 
 ---
 
 ## Instalación y uso rápido
 
-### Opción A — Desde GitHub directo (funciona ahora mismo sin instalar nada)
-```bash
-COMUNIDAD_API_TOKEN=cpt_live_tu_token npx -y github:LuciferEwah/comunidad-pro-tech-mcp
-```
+### Node.js (`npx` / npm)
 
-### Opción B — Vía npm (una vez publicado en el registro npm)
-```bash
-COMUNIDAD_API_TOKEN=cpt_live_tu_token npx -y comunidad-pro-tech-mcp
-```
+- **Desde GitHub directo (funciona ahora mismo sin instalar nada):**
+  ```bash
+  COMUNIDAD_API_TOKEN=cpt_live_tu_token npx -y github:LuciferEwah/comunidad-pro-tech-mcp
+  ```
+- **Vía npm (una vez publicado en npm):**
+  ```bash
+  COMUNIDAD_API_TOKEN=cpt_live_tu_token npx -y comunidad-pro-tech-mcp
+  ```
 
-O instalación global:
-```bash
-npm install -g comunidad-pro-tech-mcp
-```
+### Python (`uvx` / `pip`, Python >= 3.10)
+
+- **Con `uvx` directo desde GitHub (sin instalar nada):**
+  ```bash
+  COMUNIDAD_API_TOKEN=cpt_live_tu_token uvx --from git+https://github.com/LuciferEwah/comunidad-pro-tech-mcp.git comunidad-pro-tech-mcp
+  ```
+- **Instalando con `pip`:**
+  ```bash
+  pip install "git+https://github.com/LuciferEwah/comunidad-pro-tech-mcp.git"
+  COMUNIDAD_API_TOKEN=cpt_live_tu_token comunidad-pro-tech-mcp
+  ```
+- **Vía PyPI (una vez publicado en PyPI):**
+  ```bash
+  COMUNIDAD_API_TOKEN=cpt_live_tu_token uvx comunidad-pro-tech-mcp
+  ```
 
 ---
 
 ## Cómo conectarlo en tu cliente MCP
 
-Usa `command: "npx"` con `args: ["-y", "comunidad-pro-tech-mcp"]` (o `"-y", "github:LuciferEwah/comunidad-pro-tech-mcp"`).
+### Claude Desktop / Cursor / Windsurf
 
-### Claude Desktop (`claude_desktop_config.json`) / Cursor (`~/.cursor/mcp.json`) / Windsurf
+Con **Node.js (`npx`)**:
 ```json
 {
   "mcpServers": {
@@ -44,14 +56,33 @@ Usa `command: "npx"` con `args: ["-y", "comunidad-pro-tech-mcp"]` (o `"-y", "git
 }
 ```
 
-### Claude Code
-```bash
-claude mcp add comunidad-pro-tech \
-  -e COMUNIDAD_API_TOKEN=cpt_live_TU_TOKEN \
-  -- npx -y github:LuciferEwah/comunidad-pro-tech-mcp
+Con **Python (`uvx`)**:
+```json
+{
+  "mcpServers": {
+    "comunidad-pro-tech": {
+      "command": "uvx",
+      "args": [
+        "--from",
+        "git+https://github.com/LuciferEwah/comunidad-pro-tech-mcp.git",
+        "comunidad-pro-tech-mcp"
+      ],
+      "env": {
+        "COMUNIDAD_API_TOKEN": "cpt_live_TU_TOKEN"
+      }
+    }
+  }
+}
 ```
 
-*(Alternativa remota directa sin `npx`: `claude mcp add comunidad-pro-tech https://app.comunidad-pro-tech.com/api/mcp --header "Authorization: Bearer cpt_live_TU_TOKEN" --transport http`)*
+### Claude Code
+```bash
+# Node.js
+claude mcp add comunidad-pro-tech -e COMUNIDAD_API_TOKEN=cpt_live_TU_TOKEN -- npx -y github:LuciferEwah/comunidad-pro-tech-mcp
+
+# Python
+claude mcp add comunidad-pro-tech -e COMUNIDAD_API_TOKEN=cpt_live_TU_TOKEN -- uvx --from git+https://github.com/LuciferEwah/comunidad-pro-tech-mcp.git comunidad-pro-tech-mcp
+```
 
 ### VS Code (`.vscode/mcp.json`)
 ```json
@@ -59,8 +90,12 @@ claude mcp add comunidad-pro-tech \
   "servers": {
     "comunidad-pro-tech": {
       "type": "stdio",
-      "command": "npx",
-      "args": ["-y", "github:LuciferEwah/comunidad-pro-tech-mcp"],
+      "command": "uvx",
+      "args": [
+        "--from",
+        "git+https://github.com/LuciferEwah/comunidad-pro-tech-mcp.git",
+        "comunidad-pro-tech-mcp"
+      ],
       "env": {
         "COMUNIDAD_API_TOKEN": "cpt_live_TU_TOKEN"
       }
@@ -72,8 +107,8 @@ claude mcp add comunidad-pro-tech \
 ### Codex CLI (`~/.codex/config.toml`)
 ```toml
 [mcp_servers.comunidad-pro-tech]
-command = "npx"
-args = ["-y", "github:LuciferEwah/comunidad-pro-tech-mcp"]
+command = "uvx"
+args = ["--from", "git+https://github.com/LuciferEwah/comunidad-pro-tech-mcp.git", "comunidad-pro-tech-mcp"]
 
 [mcp_servers.comunidad-pro-tech.env]
 COMUNIDAD_API_TOKEN = "cpt_live_TU_TOKEN"
