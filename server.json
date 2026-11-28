@@ -1,0 +1,40 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.LuciferEwah/comunidad-pro-tech-mcp",
+  "description": "Servidor MCP oficial de Comunidad Pro Tech (73 herramientas multi-tenant de lectura y escritura segura para condominios).",
+  "repository": {
+    "url": "https://github.com/LuciferEwah/comunidad-pro-tech-mcp",
+    "source": "github"
+  },
+  "version": "1.0.0",
+  "packages": [
+    {
+      "registryType": "npm",
+      "identifier": "comunidad-pro-tech-mcp",
+      "version": "1.0.0",
+      "transport": {
+        "type": "stdio"
+      },
+      "environmentVariables": [
+        {
+          "name": "COMUNIDAD_API_TOKEN",
+          "description": "Token Bearer generado en Comunidad Pro Tech (cpt_live_...)",
+          "isRequired": true,
+          "isSecret": true
+        },
+        {
+          "name": "COMUNIDAD_API_URL",
+          "description": "URL del servidor MCP remoto (opcional, default https://app.comunidad-pro-tech.com/api/mcp)",
+          "isRequired": false,
+          "isSecret": false
+        }
+      ]
+    }
+  ],
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://app.comunidad-pro-tech.com/api/mcp"
+    }
+  ]
+}

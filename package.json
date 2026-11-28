@@ -1,0 +1,41 @@
+{
+  "name": "comunidad-pro-tech-mcp",
+  "version": "1.0.0",
+  "description": "Servidor MCP local (stdio) para Comunidad Pro Tech — conecta agentes de IA por npm/npx",
+  "type": "module",
+  "license": "MIT",
+  "bin": {
+    "comunidad-pro-tech-mcp": "./bin/comunidad-pro-tech-mcp.mjs"
+  },
+  "files": [
+    "bin",
+    "src",
+    "README.md",
+    "LICENSE",
+    "server.json"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node bin/comunidad-pro-tech-mcp.mjs",
+    "test": "node --test test/*.test.mjs"
+  },
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "comunidad-pro-tech",
+    "ai",
+    "claude",
+    "cursor",
+    "condominio"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/LuciferEwah/comunidad-pro-tech-mcp.git"
+  },
+  "homepage": "https://app.comunidad-pro-tech.com/docs/api",
+  "bugs": {
+    "url": "https://github.com/LuciferEwah/comunidad-pro-tech-mcp/issues"
+  }
+}
